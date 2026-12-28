@@ -1083,8 +1083,43 @@ class TestViewOps(TestCase):
         self.assertEqual(a_view_copy, a_view)
         self.assertEqual(a.grad, a_ref.grad)
 
+    # detach_copy must be non-differentiable
+    def test_detach_copy(self, device):
+        x = torch.tensor(2.0, device=device, requires_grad=True)
+        p = torch.tensor(1.0, device=device, requires_grad=True)
+
+        y = torch.detach_copy(x)
+        self.assertFalse(y.requires_grad)
+        self.assertIsNone(y.grad_fn)
+        self.assertEqual(y, x.detach())
+        (p * y).backward()
+        self.assertEqual(p.grad, x.detach())
+        self.assertIsNone(x.grad)
+        y.add_(1)
+        self.assertEqual(x.detach(), torch.tensor(2.0, device=device))
+
+        out = torch.empty((), device=device)
+        torch.detach_copy(x, out=out)
+        self.assertFalse(out.requires_grad)
+        self.assertEqual(out, x.detach())
+
+    # make_dual segfaults on lazy
+    @skipLazy
+    def test_detach_copy_forward_ad(self, device):
+        x = torch.tensor(2.0, device=device)
+        with torch.autograd.forward_ad.dual_level():
+            dual = torch.autograd.forward_ad.make_dual(x, torch.ones_like(x))
+            result = torch.detach_copy(dual)
+            self.assertIsNone(torch.autograd.forward_ad.unpack_dual(result).tangent)
+
+    def test_view_copy_output_contiguous(self, device):
+        a = torch.randn(4, 4, 4, 4, device=device).to(memory_format=torch.channels_last)
+        b = torch.ops.aten.slice_copy(a, 0, 0, 2)
+        self.assertTrue(b.is_contiguous())
+
     # Testing that the output of a view_copy kernel (by default) is contiguous.
     def test_view_copy_output_contiguous(self, device):
+        # pyrefly: ignore[missing-attribute]
         a = torch.randn(4, 4, 4, 4, device=device).to(memory_format=torch.channels_last)
         b = torch.ops.aten.slice_copy(a, 0, 0, 2)
         self.assertTrue(b.is_contiguous())

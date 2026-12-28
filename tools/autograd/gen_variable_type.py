@@ -173,6 +173,7 @@ DONT_REQUIRE_DERIVATIVE = {
     "_nested_tensor_size",
     "_nested_tensor_strides",
     "_nested_tensor_storage_offsets",
+    "detach_copy",
 }
 
 # The C -> R functions at the time of adding this are still being audited and tested
